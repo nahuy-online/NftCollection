@@ -1,0 +1,52 @@
+#include "imports/stdlib.fc";
+
+(int, int, slice, cell, cell) load_data() impure {
+    var ds = get_data().begin_parse();
+    return (
+        ds~load_int(257),          ;; index
+        ds~load_int(257),          ;; collection_address (as int)
+        ds~load_msg_addr(),        ;; owner
+        ds~load_ref(),             ;; individual_content
+        ds~load_ref()              ;; royalty_params
+    );
+}
+
+() save_data(int index, int collection_address_int, slice owner, cell individual_content, cell royalty_params) impure {
+    set_data(
+        begin_cell()
+            .store_int(index, 257)
+            .store_int(collection_address_int, 257)
+            .store_slice(owner)
+            .store_ref(individual_content)
+            .store_ref(royalty_params)
+            .end_cell()
+    );
+}
+
+() recv_internal(int my_balance, int msg_value, cell in_msg_full, slice in_msg_body) impure {
+    if (in_msg_body.slice_empty?()) {
+        return ();
+    }
+
+    int op = in_msg_body~load_uint(32);
+    int query_id = in_msg_body~load_uint(64);
+
+    if (op == 0) { ;; init from collection
+        slice new_owner = in_msg_body~load_msg_addr();
+        cell individual_content = in_msg_body~load_ref();
+        cell royalty_params = in_msg_body~load_ref();
+        (int index, int collection_address_int, slice owner, cell content, cell rp) = load_data();
+        ;; инициализируем только если owner = null_address
+        throw_unless(100, equal_slices(owner, null_address()));
+        save_data(index, collection_address_int, new_owner, individual_content, royalty_params);
+    } elseif (op == 5) { ;; transfer
+        slice new_owner = in_msg_body~load_msg_addr();
+        ;; ... (стандартная логика transfer, упростим для минта)
+    }
+}
+
+;; Геттеры
+
+(int, int, slice, cell, cell) get_nft_data() method_id {
+    return load_data();
+}
